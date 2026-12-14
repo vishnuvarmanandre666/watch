@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createFilm } from './engine';
 import { CAPTIONS } from './shots';
 
+// Where "Book Now" leads: a booking page, WhatsApp link or mailto: address.
+const BOOKING_URL = '#book';
+
 function Caption({ from, to, kind, level, big, inline, eyebrow, title, text }) {
   const Heading = level ?? 'h2';
   return (
@@ -20,29 +23,22 @@ function Caption({ from, to, kind, level, big, inline, eyebrow, title, text }) {
 export default function Film() {
   const film = useRef(null);
   const canvas = useRef(null);
-  const track = useRef(null);
-  const timecode = useRef(null);
   const hint = useRef(null);
-  const engine = useRef(null);
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
-    engine.current = createFilm({
+    const engine = createFilm({
       film: film.current,
       canvas: canvas.current,
       captions: film.current.querySelectorAll('.cap'),
-      track: track.current,
-      timecode: timecode.current,
       hint: hint.current,
       onProgress: setProgress,
       onReady: () => setReady(true),
       onError: () => setFailed(true),
-      onPlaying: setPlaying,
     });
-    return () => engine.current.destroy();
+    return () => engine.destroy();
   }, []);
 
   // Hold the page still until the first frames are in.
@@ -67,13 +63,10 @@ export default function Film() {
 
       <header className="nav">
         <a className="brand" href="#film">Calibre Noir</a>
-        <nav>
-          <a href="#film">Film</a>
-          <a href="#details">Details</a>
-          <button id="autoplay" type="button" aria-pressed={playing} onClick={() => engine.current.togglePlay()}>
-            {playing ? 'Pause' : 'Play film'}
-          </button>
-        </nav>
+        <a className="book" href={BOOKING_URL}>
+          <span>Book Now</span>
+          <i aria-hidden="true">→</i>
+        </a>
       </header>
 
       <section id="film" ref={film} aria-label="Scroll to take the chronograph apart">
@@ -85,11 +78,6 @@ export default function Film() {
 
           {CAPTIONS.map(c => <Caption key={c.eyebrow} {...c} />)}
 
-          <div className="hud" aria-hidden="true">
-            <div className="timecode" ref={timecode}>00:00</div>
-            <div className="track"><i ref={track} /></div>
-            <div className="timecode">00:10</div>
-          </div>
           <div className="hint" ref={hint} aria-hidden="true">Scroll<span /></div>
         </div>
       </section>

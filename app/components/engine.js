@@ -1,15 +1,13 @@
 import { KEYS } from './shots';
 
 const FRAMES = 192, W = 1920, H = 1080, BG = '10,10,10';
-const PLAY_SECONDS = 36;
 
 const src = i => `/frames/frame-${String(i + 1).padStart(4, '0')}.jpg`;
 const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const mix = (a, b, t) => a + (b - a) * t;
 
-/* Drives the canvas film. Returns handles for the component;
-   call destroy() on unmount. */
-export function createFilm({ film, canvas, captions, track, timecode, hint, onProgress, onReady, onError, onPlaying }) {
+/* Drives the canvas film. Call destroy() on unmount. */
+export function createFilm({ film, canvas, captions, hint, onProgress, onReady, onError }) {
   const ctx = canvas.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const abort = new AbortController();
@@ -17,7 +15,6 @@ export function createFilm({ film, canvas, captions, track, timecode, hint, onPr
   const images = new Array(FRAMES);
   let cw = 0, ch = 0, dirty = true, alive = true, raf = 0;
   let current = 0, last = performance.now();
-  let playing = false, pos = 0;
 
   /* ---------- loading ---------- */
   // Every 4th frame first so the film is usable early, then the rest.
@@ -139,20 +136,9 @@ export function createFilm({ film, canvas, captions, track, timecode, hint, onPr
   const filmLength = () => film.offsetHeight - canvas.clientHeight;
   const target = () => Math.min(1, Math.max(0, (scrollY - filmTop()) / filmLength()));
 
-  function setPlaying(on) {
-    playing = on;
-    onPlaying(on);
-  }
-
   function tick(now) {
     const dt = Math.max(0, Math.min(64, now - last));
     last = now;
-    if (playing) {
-      const end = filmTop() + filmLength();
-      pos += (filmLength() * dt) / (PLAY_SECONDS * 1000);
-      window.scrollTo(0, Math.min(pos, end));
-      if (pos >= end) setPlaying(false);
-    }
     const t = target();
     const next = reduced || Math.abs(t - current) < 0.0002 ? t : current + (t - current) * (1 - Math.exp(-dt / 110));
     if (next !== current || dirty) {
@@ -160,18 +146,10 @@ export function createFilm({ film, canvas, captions, track, timecode, hint, onPr
       dirty = false;
       draw(current);
       for (const c of captions) c.classList.toggle('on', current >= +c.dataset.from && current <= +c.dataset.to);
-      track.style.transform = `scaleX(${current})`;
-      timecode.textContent = '00:' + String(Math.round(current * 10)).padStart(2, '0');
       hint.style.opacity = current < 0.03 ? 1 : 0;
     }
     raf = requestAnimationFrame(tick);
   }
-
-  // Any manual input stops autoplay.
-  for (const type of ['wheel', 'touchstart', 'keydown'])
-    addEventListener(type, e => {
-      if (playing && !e.target.closest?.('#autoplay')) setPlaying(false);
-    }, { passive: true, signal });
 
   addEventListener('resize', resize, { signal });
   resize();
@@ -179,15 +157,6 @@ export function createFilm({ film, canvas, captions, track, timecode, hint, onPr
   raf = requestAnimationFrame(tick);
 
   return {
-    togglePlay() {
-      if (playing) return setPlaying(false);
-      if (scrollY >= filmTop() + filmLength() - 2) {
-        window.scrollTo(0, filmTop());
-        current = 0;
-      }
-      pos = scrollY;
-      setPlaying(true);
-    },
     destroy() {
       alive = false;
       cancelAnimationFrame(raf);
